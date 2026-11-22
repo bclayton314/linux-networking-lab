@@ -1,0 +1,33 @@
+
+services:
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: lab-client
+    hostname: client
+    command: ["sleep", "infinity"]
+    networks:
+      - lab_net
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: lab-server
+    hostname: server
+    command:
+      - python3
+      - -m
+      - http.server
+      - "8000"
+      - --bind
+      - 0.0.0.0
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - lab_net
+
+networks:
+  lab_net:
+    driver: bridge
