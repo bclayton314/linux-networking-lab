@@ -1,6 +1,6 @@
 # Linux Networking Laboratory — Command Reference
 
-Cumulative command inventory for Project C. Based on Chunks 1–2 (Steps 1–10). Update after every future chunk. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
+Cumulative command inventory for Project C. Based on Chunks 1–3 (Steps 1–15). Update after every future chunk. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
 
 ## Docker and Docker Compose
 
@@ -100,6 +100,49 @@ Cumulative command inventory for Project C. Based on Chunks 1–2 (Steps 1–10)
 | `git add` | Stage changes | `git add scripts/system_diagnostics.sh` |
 | `git commit -m` | Commit staged changes | `git commit -m 'Add Linux system diagnostics script'` |
 | `git push` | Push commits to configured remote | `git push` |
+
+
+## Chunk 3 — IP, routing, DNS, TCP/UDP, packet capture (Steps 11–15)
+
+Run Linux examples inside a container unless stated otherwise. For some tests use two PowerShell terminals, each in the project directory.
+
+| Command | What it does | Example / notes |
+|---|---|---|
+| `docker network ls` | List Docker networks | `docker network ls` (PowerShell) |
+| `docker network inspect` | Show a Docker network's configuration | `docker network inspect <network-name>`; use the actual name from `docker network ls` |
+| `ip -4 -brief addr` | Show IPv4 addresses in compact form | `ip -4 -brief addr` |
+| `ip -4 route` | Show IPv4 routing table | `ip -4 route` |
+| `ip route get` | Show chosen route for destination IP | `ip route get 1.1.1.1`; displays selected interface and source address |
+| `ip link show` | Show interface names, state, MTU | `ip link show eth0` |
+| `ping -c 3` | Send three ICMP echo requests | `ping -c 3 server` |
+| `getent ahostsv4` | Resolve name through host's name service using IPv4 | `getent ahostsv4 server` |
+| `dig` | Query DNS | `dig server`; Docker's embedded DNS often answers Compose service names |
+| `dig +short` | Show short DNS answers | `dig +short server` |
+| `cat /etc/resolv.conf` | Examine configured DNS resolver | Often points to `127.0.0.11` inside Docker containers |
+| `curl -v` | Show HTTP request details and connection setup | `curl -v http://server:8000/` |
+| `curl -I` | Request only HTTP headers | `curl -I http://server:8000/` |
+| `ss -ltn` | List listening TCP sockets using numeric addresses | `ss -ltn` on server |
+| `nc -vz -w 2` | Test a TCP connection with 2s timeout | `nc -vz -w 2 server 8000` |
+| `nc -u -l` | Listen for UDP datagrams | `nc -u -l 9999` on server; Ctrl+C ends it |
+| `nc -u -w 2` | Send UDP data and stop after timeout | `printf 'hello over UDP\n' \| nc -u -w 2 server 9999` (inside client) |
+| `ss -lun` | List listening UDP sockets using numeric addresses | `ss -lun` on server while UDP listener is running |
+| `tcpdump -ni eth0` | Capture packets on `eth0`; don't resolve names | `tcpdump -ni eth0 -c 12 'tcp port 8000 or icmp'` |
+| `tcpdump -c` | Stop capture after N matching packets | `-c 12` |
+| `tcpdump -w` | Write packet capture to file | `tcpdump -ni eth0 -c 12 -w /tmp/lab.pcap 'tcp port 8000 or icmp'` |
+| `tcpdump -r` | Read a saved packet capture | `tcpdump -nn -r /tmp/lab.pcap` |
+| `printf` | Print formatted data reliably | `printf 'hello over UDP\n'` |
+| `docker compose exec -T` | Execute without allocating a pseudo-TTY | `docker compose exec -T client sh -c '...'` useful for piping input |
+
+### Flag highlights
+
+- `ip -4`: IPv4 only. `ip -brief`: compact summary. `ip route get`: query routing decision, does not send traffic.
+- `dig +short`: concise answers. `getent`: uses configured system name-service resolution, unlike a standalone DNS query.
+- `nc -v`: verbose; `-z`: scan/connect without sending data; `-w 2`: timeout; `-u`: UDP; `-l`: listen.
+- `tcpdump -i`: interface; `-n`: no hostname lookup; `-nn`: no host or service-name lookup; `-c`: packet limit; `-w`: save capture; `-r`: read capture.
+- An ICMP echo reply means basic connectivity, not that the HTTP service works. A TCP connection check verifies an open TCP port, not necessarily a healthy HTTP response.
+- UDP is connectionless: successfully sending a UDP datagram does **not** prove a listener received it. Verify the server terminal output.
+- `docker compose down` removes containers, so unmounted files and users created inside them disappear. Host-side scripts persist.
+- A container's `127.0.0.1` is the container itself, not its peer or the Windows host.
 
 ## Important concepts to turn into flashcards
 
