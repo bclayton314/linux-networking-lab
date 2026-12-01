@@ -28,6 +28,19 @@ services:
     networks:
       - lab_net
 
+  isolated:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: lab-isolated
+    hostname: isolated
+    command: ["sleep", "infinity"]
+    networks:
+      - isolated_net
+
 networks:
   lab_net:
+    driver: bridge
+
+  isolated_net:
     driver: bridge
