@@ -1,6 +1,6 @@
 # Linux Networking Laboratory — Command Reference
 
-Cumulative command inventory for Project C. Based on Chunks 1–3 (Steps 1–15). Update after every future chunk. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
+Cumulative command inventory for Project C. Updated through Step 17 (dual-homed Linux router). Continue updating after each step. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
 
 ## Docker and Docker Compose
 
@@ -159,3 +159,40 @@ Run Linux examples inside a container unless stated otherwise. For some tests us
 ## Future update policy
 
 Add each new command with its category, brief definition, example, flags, and any important caveats. Avoid duplicate rows. Can later export to Anki TSV/CSV with front (question), back (answer), and tags.
+
+
+## Step 16 — Docker network segmentation
+
+| Command | What it does | Example / notes |
+|---|---|---|
+| `docker compose config` | Validate and display the effective Compose configuration | Run in the project directory before applying network changes |
+| `docker network ls` | List Docker networks | Find the two project bridge networks |
+| `docker compose up -d --build` | Rebuild and reconcile containers with changed configuration | Creates the newly defined isolated service and network |
+| `docker compose ps` | Show status of all Compose services | Check client, server, and isolated |
+| `docker compose exec SERVICE COMMAND` | Execute a command in the chosen service | `docker compose exec isolated ip route` |
+| `getent hosts NAME` | Resolve a hostname using configured name service | `docker compose exec client getent hosts isolated` (expected to fail) |
+| `ping -c N NAME` | Send a limited number of ICMP echo probes | `docker compose exec client ping -c 3 server` |
+| `ip -4 addr` | Show IPv4 addresses for container interfaces | `docker compose exec isolated ip -4 addr` |
+| `ip route` | Display kernel routing entries | Compare `client` and `isolated` routes |
+| `curl --connect-timeout 3 URL` | Limit time to establish a connection when testing a URL | `docker compose exec isolated curl --connect-timeout 3 http://server:8000` |
+
+**Concepts:** A Compose service must explicitly join a declared user-defined network to participate in it. Docker's service-name DNS resolution applies among containers sharing the relevant network. Failed hostname resolution alone does not prove all IP traffic is blocked.
+
+## Step 17 — Dual-homed Linux router
+
+| Command / setting | What it does | Example / notes |
+|---|---|---|
+| `docker compose config` | Validate and display resolved Compose configuration | Check service membership before deployment |
+| `docker compose up -d --build` | Rebuild and run the four-container topology | Includes new `router` service |
+| `docker compose ps` | Verify all service containers are running | Confirm `lab-router` appears |
+| `docker compose exec router bash` | Open a shell in the dual-homed router container | Investigate networking from router namespace |
+| `ip -4 -brief addr` | Show concise IPv4 interface configuration | Expect `lo`, `eth0`, `eth1` on router |
+| `ip -4 route` | Show IPv4 routing table | Expect directly connected routes to both Docker networks |
+| `ping -c 3 client` | Test router's reachability to client on Network A | Run inside router |
+| `ping -c 3 isolated` | Test router's reachability to isolated node on Network B | Run inside router |
+| `curl -I http://server:8000` | Fetch HTTP headers from server | Run inside router; validates service reachability |
+| `docker compose exec client ping -c 3 router` | Test client-to-router reachability | Router connected to `lab_net` |
+| `docker compose exec isolated ping -c 3 router` | Test isolated-to-router reachability | Router connected to `isolated_net` |
+| `docker compose exec client getent hosts isolated` | Check if cross-network DNS name resolves | Expected to fail; DNS visibility is network-scoped |
+
+**Concepts:** A dual-homed host has interfaces on two networks. Direct connectivity to both subnets does not, by itself, demonstrate forwarding between them. Docker bridge-network firewall policies and Linux IP forwarding must be investigated separately.
