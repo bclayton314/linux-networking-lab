@@ -28,6 +28,17 @@ services:
     networks:
       - lab_net
 
+  router:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: lab-router
+    hostname: router
+    command: ["sleep", "infinity"]
+    networks:
+      - lab_net
+      - isolated_net
+
   isolated:
     build:
       context: .
