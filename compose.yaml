@@ -35,6 +35,13 @@ services:
     container_name: lab-router
     hostname: router
     command: ["sleep", "infinity"]
+
+    cap_add:
+      - NET_ADMIN
+
+    sysctls:
+      net.ipv4.ip_forward: "1"
+
     networks:
       - lab_net
       - isolated_net
