@@ -7,6 +7,8 @@ services:
     container_name: lab-client
     hostname: client
     command: ["sleep", "infinity"]
+    cap_add:
+      - NET_ADMIN
     networks:
       - lab_net
 
@@ -53,6 +55,8 @@ services:
     container_name: lab-isolated
     hostname: isolated
     command: ["sleep", "infinity"]
+    cap_add:
+      - NET_ADMIN
     networks:
       - isolated_net
 
