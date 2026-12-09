@@ -20,13 +20,17 @@ services:
     hostname: server
     cap_add:
       - NET_ADMIN
+    volumes:
+      - type: bind
+        source: ./firewall/server.nft
+        target: /etc/nftables/lab-server.nft
+        read_only: true
     command:
-      - python3
-      - -m
-      - http.server
-      - "8000"
-      - --bind
-      - 0.0.0.0
+      - sh
+      - -c
+      - |
+        nft -f /etc/nftables/lab-server.nft &&
+        exec python3 -m http.server 8000 --bind 0.0.0.0
     ports:
       - "127.0.0.1:8000:8000"
     networks:
