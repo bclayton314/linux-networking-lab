@@ -1,0 +1,24 @@
+# Linux Networking Laboratory
+# Reusable server firewall policy
+
+table inet lab_server {
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        # Allow local loopback communication.
+        iifname "lo" counter accept
+
+        # Allow established and related connections.
+        ct state established,related counter accept
+
+        # Allow IPv4 ping for diagnostics.
+        ip protocol icmp counter accept
+
+        # Allow our HTTP service.
+        tcp dport 8000 counter accept
+
+        # Count and drop all other incoming traffic.
+        counter drop
+    }
+}
