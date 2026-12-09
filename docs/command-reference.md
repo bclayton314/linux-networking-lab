@@ -1,6 +1,6 @@
 # Linux Networking Laboratory — Command Reference
 
-Cumulative command inventory for Project C. Updated through Step 17 (dual-homed Linux router). Continue updating after each step. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
+Cumulative command inventory for Project C. Updated through Step 19 (static routing). Continue updating after each step. Run PowerShell commands from the project root unless stated otherwise; Linux commands run inside a container unless noted.
 
 ## Docker and Docker Compose
 
@@ -196,3 +196,35 @@ Add each new command with its category, brief definition, example, flags, and an
 | `docker compose exec client getent hosts isolated` | Check if cross-network DNS name resolves | Expected to fail; DNS visibility is network-scoped |
 
 **Concepts:** A dual-homed host has interfaces on two networks. Direct connectivity to both subnets does not, by itself, demonstrate forwarding between them. Docker bridge-network firewall policies and Linux IP forwarding must be investigated separately.
+
+## Step 18 — IP forwarding and routing readiness
+
+| Command / configuration | Purpose | Example / notes |
+|---|---|---|
+| `sysctl net.ipv4.ip_forward` | Read the router container's IPv4 forwarding switch | `0` disabled, `1` enabled; a network namespace setting |
+| `cat /proc/sys/net/ipv4/ip_forward` | Read the same forwarding switch directly via procfs | Useful if `sysctl` is missing |
+| Compose `sysctls:` | Configure a namespace-scoped kernel parameter when the container starts | `net.ipv4.ip_forward: "1"` on `router` |
+| Compose `cap_add:` | Add a specific Linux capability | `NET_ADMIN` permits changes to routes and network interfaces; use in a trusted lab |
+| `docker compose up -d --force-recreate router` | Recreate router with revised Compose settings | Container-local temporary changes are lost on recreation |
+| `docker compose exec router sysctl net.ipv4.ip_forward` | Confirm forwarding was enabled in router | Expected: `net.ipv4.ip_forward = 1` |
+| `hostname -I` | List container IPv4/IPv6 interface addresses (not necessarily just one) | `docker compose exec client hostname -I` |
+| `ip route get ADDRESS` | Show the routing decision for a given destination without sending traffic | `ip route get <client-ip>`; substitute actual address |
+
+**Concept reminder:** IP forwarding, routing entries, and firewall permissions are independent requirements for successful inter-subnet traffic. Docker bridge isolation/firewall rules can prevent communication even when the router has forwarding enabled.
+
+## Step 19 — Static routes between Docker networks
+
+| Command / configuration | Purpose | Example / notes |
+|---|---|---|
+| Compose `cap_add: [NET_ADMIN]` | Allow a lab container to administer its own routing table | Add to `client` and `isolated` services; avoid unnecessary privileges elsewhere |
+| `docker compose up -d --force-recreate client isolated` | Apply revised capabilities to two services | Recreates these containers and loses non-persistent changes |
+| `ip -4 route` | Show IPv4 destination networks, next hops, and interfaces | Run on client, router, isolated to identify subnets |
+| `ip -4 -brief addr` | Display the router's two IPv4 interface addresses | Match each interface to its network using connected routes |
+| `ip route add NETWORK via GATEWAY` | Add a static route through a reachable next-hop address | Example: `ip route add 172.19.0.0/16 via 172.18.0.4` (use actual addresses) |
+| `ip route get ADDRESS` | Inspect which outgoing route Linux would select | `ip route get <isolated-ip>`; no packets transmitted |
+| `ping -c 3 -W 2 ADDRESS` | Send three ICMP probes with a per-reply timeout | Test actual cross-subnet traffic after both return paths exist |
+| `traceroute -n -m 5 -w 1 ADDRESS` | Probe forwarding hops without DNS lookups, max five hops, one-second wait | ICMP responses may be filtered; no guarantee of complete trace |
+| `hostname -I` | List local addresses (possibly multiple) | Retrieve destination IPv4 address for a direct test |
+| `ip route del NETWORK` | Remove an added static route when resetting lab state | Example: `ip route del 172.19.0.0/16` on client |
+
+**Concepts:** Routes are directional. A return path is necessary for bidirectional communication. A successful `ip route get` establishes a route selection, not packet delivery. Docker bridge firewall policies can affect actual traffic. Static `ip route add` changes inside a container are temporary and disappear after container recreation.
