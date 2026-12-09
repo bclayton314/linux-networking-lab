@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y \
     netcat-openbsd \
     procps \
     python3 \
+    nftables \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /lab

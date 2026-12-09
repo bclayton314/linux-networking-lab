@@ -18,6 +18,8 @@ services:
       dockerfile: docker/Dockerfile
     container_name: lab-server
     hostname: server
+    cap_add:
+      - NET_ADMIN
     command:
       - python3
       - -m
