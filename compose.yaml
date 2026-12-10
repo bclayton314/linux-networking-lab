@@ -17,7 +17,8 @@ services:
     container_name: lab-proxy
     hostname: proxy
     depends_on:
-      - server
+      - backend-a
+      - backend-b
     volumes:
       - type: bind
         source: ./nginx/default.conf
@@ -79,6 +80,38 @@ services:
       - NET_ADMIN
     networks:
       - isolated_net
+
+  backend-a:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    hostname: backend-a
+    environment:
+      BACKEND_ID: backend-a
+    volumes:
+      - type: bind
+        source: ./services/backend.py
+        target: /lab/backend.py
+        read_only: true
+    command: ["python3", "-u", "/lab/backend.py"]
+    networks:
+      - lab_net
+
+  backend-b:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    hostname: backend-b
+    environment:
+      BACKEND_ID: backend-b
+    volumes:
+      - type: bind
+        source: ./services/backend.py
+        target: /lab/backend.py
+        read_only: true
+    command: ["python3", "-u", "/lab/backend.py"]
+    networks:
+      - lab_net
 
 networks:
   lab_net:
