@@ -67,14 +67,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "=== Testing Nginx ==="
           docker compose exec -T proxy nginx -t
-          docker compose exec -T server nft list table inet lab_server | grep -q 'policy drop'
+          echo "=== Inspecting firewall ==="
+          docker compose exec -T server nft list table inet lab_server > /tmp/lab-firewall.txt
+          cat /tmp/lab-firewall.txt
+          grep 'policy drop' /tmp/lab-firewall.txt
+          echo "=== Testing DNS ==="
           docker compose exec -T client getent hosts server
           docker compose exec -T client getent hosts backend-a
           docker compose exec -T client getent hosts backend-b
+          echo "=== Testing backend HTTP ==="
           docker compose exec -T client curl -fsSI --max-time 8 http://server:8000/
+          echo "=== Testing proxy HTTP ==="
           curl --fail --silent --show-error --max-time 8 http://localhost:8080/
-          # Local self-signed certificate: test encrypted connectivity, not CA trust.
+          echo "=== Testing HTTPS ==="
           curl --fail --silent --show-error --insecure --max-time 8 https://localhost:8443/
 
       - name: Verify both backends receive proxied requests
