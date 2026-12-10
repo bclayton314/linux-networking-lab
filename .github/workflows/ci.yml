@@ -1,0 +1,97 @@
+name: Linux Networking Lab CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  infrastructure-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Generate disposable development TLS certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 \
+            -keyout certs/localhost.key -out certs/localhost.crt \
+            -subj '/CN=localhost' \
+            -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+          chmod 600 certs/localhost.key
+
+      - name: Validate configuration files
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose version
+          docker compose config --quiet
+          python3 -m py_compile services/backend.py
+          if grep -q $'\r' firewall/server.nft; then
+            echo 'Firewall configuration must use LF line endings.' >&2
+            exit 1
+          fi
+
+      - name: Build and start the laboratory
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up -d --build
+          docker compose ps
+
+      - name: Wait for both backends to become healthy
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            a=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q backend-a)")
+            b=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q backend-b)")
+            echo "Attempt $attempt: backend-a=$a backend-b=$b"
+            if [[ "$a" == healthy && "$b" == healthy ]]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Backends did not become healthy.' >&2
+          exit 1
+
+      - name: Validate firewall, reverse proxy, DNS and HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose exec -T proxy nginx -t
+          docker compose exec -T server nft list table inet lab_server | grep -q 'policy drop'
+          docker compose exec -T client getent hosts server
+          docker compose exec -T client getent hosts backend-a
+          docker compose exec -T client getent hosts backend-b
+          docker compose exec -T client curl -fsSI --max-time 8 http://server:8000/
+          curl --fail --silent --show-error --max-time 8 http://localhost:8080/
+          # Local self-signed certificate: test encrypted connectivity, not CA trust.
+          curl --fail --silent --show-error --insecure --max-time 8 https://localhost:8443/
+
+      - name: Verify both backends receive proxied requests
+        shell: bash
+        run: |
+          set -euo pipefail
+          responses=$(for i in $(seq 1 16); do
+            curl --fail --silent --show-error --max-time 8 http://localhost:8080/
+          done)
+          printf '%s\n' "$responses"
+          grep -q 'Response from backend-a' <<< "$responses"
+          grep -q 'Response from backend-b' <<< "$responses"
+
+      - name: Show service logs if a step fails
+        if: failure()
+        run: docker compose logs --tail 80
+
+      - name: Tear down CI containers
+        if: always()
+        run: docker compose down --remove-orphans
