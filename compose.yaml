@@ -11,6 +11,23 @@ services:
       - NET_ADMIN
     networks:
       - lab_net
+  
+  proxy:
+    image: nginx:stable
+    container_name: lab-proxy
+    hostname: proxy
+    depends_on:
+      - server
+    volumes:
+      - type: bind
+        source: ./nginx/default.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - lab_net
+    restart: unless-stopped
 
   server:
     build:
