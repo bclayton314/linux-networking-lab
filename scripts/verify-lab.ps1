@@ -1,5 +1,5 @@
 
-# Linux Networking Laboratory — Step 25
+# Linux Networking Laboratory - Step 25
 # Run from the root of your repository: .\scripts\verify-lab.ps1
 # Read-only checks: this script does not modify containers, routes, or firewall rules.
 
@@ -37,7 +37,7 @@ function Write-WarningCheck {
     if ($Details) { Write-Host "      $Details" }
 }
 
-Write-Host "`nLinux Networking Laboratory — Verification`n" -ForegroundColor Cyan
+Write-Host "`nLinux Networking Laboratory - Verification`n" -ForegroundColor Cyan
 
 $running = Invoke-LabCommand @('compose','ps','--status','running','--services')
 if ($running.Code -ne 0) {
@@ -85,6 +85,6 @@ if ($isolatedIpResult.Code -eq 0 -and $isolatedIp) {
     Write-WarningCheck 'Could not examine inter-subnet route' 'Check the isolated container IP address.'
 }
 
-Write-Host "`nResult: $passed passed, $failed failed, $warnings warning(s)." -ForegroundColor Cyan
+Write-Host ("`nResult: {0} passed, {1} failed, {2} warning(s)." -f $passed, $failed, $warnings) -ForegroundColor Cyan
 if ($failed -gt 0) { exit 1 }
 exit 0
