@@ -102,3 +102,13 @@ jobs:
       - name: Tear down CI containers
         if: always()
         run: docker compose down --remove-orphans
+
+      - name: Configure and test cross-subnet routing
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 scripts/configure-routes.py
+
+          # Verify the same configuration works when repeated.
+          python3 scripts/configure-routes.py
