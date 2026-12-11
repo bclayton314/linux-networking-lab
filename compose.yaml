@@ -146,9 +146,54 @@ services:
       retries: 3
       start_period: 10s
 
+  metrics-exporter:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    hostname: metrics-exporter
+    command:
+      - python3
+      - -u
+      - /lab/metrics_exporter.py
+    volumes:
+      - type: bind
+        source: ./monitoring/metrics_exporter.py
+        target: /lab/metrics_exporter.py
+        read_only: true
+    depends_on:
+      - backend-a
+      - backend-b
+    networks:
+      - lab_net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    hostname: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - type: bind
+        source: ./monitoring/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - metrics-exporter
+    networks:
+      - lab_net
+    restart: unless-stopped
+
 networks:
   lab_net:
     driver: bridge
 
   isolated_net:
     driver: bridge
+
+volumes:
+  prometheus_data:
